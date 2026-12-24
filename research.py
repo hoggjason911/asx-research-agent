@@ -45,14 +45,19 @@ def main() -> int:
 
     print(f"\nStopped because {result.stopped_because}.")
     print(f"{result.steps} steps, {toolbox.rejections} rejected drafts. {cost_line(options.way, result.cost)}")
-    if not result.brief:
-        return 1
 
     folder = HERE / "briefs"
     folder.mkdir(exist_ok=True)
     path = folder / f"{ticker}-{datetime.now():%Y-%m-%d-%H%M}.md"
+    # The steps show what it tried and which pages turned it away, so keep them either way.
+    steps = path.with_name(path.stem + "-steps.txt")
+    steps.write_text("\n".join([*result.trace, f"Stopped because {result.stopped_because}."]) + "\n", encoding="utf-8")
+    if not result.brief:
+        print(f"No brief this time. The steps are in {steps.relative_to(HERE)}")
+        return 1
+
     path.write_text(to_markdown(ticker, result.brief, toolbox.sources), encoding="utf-8")
-    print(f"Saved to {path.relative_to(HERE)}")
+    print(f"Saved to {path.relative_to(HERE)}, with its steps in {steps.name}")
     return 0
 
 

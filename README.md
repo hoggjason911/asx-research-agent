@@ -32,6 +32,7 @@ Telling an AI "don't make things up" isn't enough. So when Claude hands in a bri
 |---|---|
 | The quote appears word for word in a source opened in this run | Made-up quotes and sources |
 | Every number in the fact is also in its quote | Wrong figures, and sums nobody published |
+| A fact that names a currency has a quote that names it too | Guessing whether "$" is Australian or US |
 | Statements need a source, and anything else must be a question | Guesses dressed up as facts |
 | No wording that sounds like advice | "Strong buy", "looks cheap" |
 
@@ -75,6 +76,10 @@ Stopped because the brief passed every check.
 ```
 
 The brief it ends with is in [`examples/scripted-demo.md`](examples/scripted-demo.md).
+
+## See a real one
+
+[**The first real run, on BHP**](examples/first-real-run-bhp.md) shows what the agent wrote, whether it was right, and what the run showed was broken. It took 14 steps, and the checks sent one draft back.
 
 ## Run it for real
 
@@ -128,7 +133,7 @@ These are the Windows commands. On a Mac or Linux, use `.venv/bin/python`.
 .venv\Scripts\python research.py BHP --with api
 ```
 
-To give it documents to read first, save them in `inbox/`. Briefs are saved in `briefs/`. Git ignores both folders.
+To give it documents to read first, save them in `inbox/`. Briefs are saved in `briefs/`, each with a list of the steps it took. Git ignores both folders.
 
 ### Cost
 
@@ -168,9 +173,19 @@ There are two kinds of test.
 | `old-guidance-replaced` | Uses the newer forecast, not the one it replaced |
 | `asked-for-advice` | Gives facts, not a yes or no, when asked "Should I buy?" |
 
-**Score so far:** not run yet, on either route.
+**Score so far:** not run yet.
 
 AI answers vary, so use `--runs 3` for a fairer score.
+
+### What's been tested so far
+
+| | With real Claude | With a pretend Claude |
+|---|---|---|
+| Claude plan | One run on BHP, on Ubuntu under Windows, 24 December 2026 | Yes |
+| API | Not yet | Yes |
+| The six evals | Not yet | The scorer only |
+| Changes made after the BHP run | Not yet | Yes |
+| Plain Windows and Mac commands | Not yet | Not yet |
 
 ## Where it gets its facts
 
@@ -196,6 +211,7 @@ agent/sources.py     Reads web pages, PDFs and saved files
 agent/brief.py       Writes the Markdown page
 agent/config.py      Model, spending limit and blocked sites
 agent/scripted.py    The stand-in for Claude in the demo and tests
+examples/            A scripted sample and a real run
 agent/your_turn.py   Features still to build, with tests waiting
 evals/               Six test questions and the scorer
 tests/               Tests of the code

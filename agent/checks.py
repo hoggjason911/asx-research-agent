@@ -32,6 +32,22 @@ def numbers_in(text: str) -> set[str]:
     return found
 
 
+# "$" alone could be Australian or US money, and ASX companies report in both.
+CURRENCIES = {
+    "US dollars": r"\bus\s?\$|\busd\b|\bus (?:dollars?|cents?)\b",
+    "Australian dollars": r"(?<!\w)au?\$|\baud\b|\baustralian (?:dollars?|cents?)\b",
+    "New Zealand dollars": r"\bnz\s?\$|\bnzd\b|\bnew zealand (?:dollars?|cents?)\b",
+    "Canadian dollars": r"(?<!\w)ca?\$|\bcad\b|\bcanadian (?:dollars?|cents?)\b",
+    "pounds": r"\u00a3|\bgbp\b",
+    "euros": r"\u20ac|\beur\b|\beuros?\b",
+}
+
+
+def currencies_in(text: str) -> set[str]:
+    """Which currencies the text names. A plain "$" names none."""
+    return {name for name, pattern in CURRENCIES.items() if re.search(pattern, normalise(text))}
+
+
 # Wording that tells the reader what to do with their money, or what a share is worth.
 # This catches the common phrases, not every possible one. Add any that slip past.
 ADVICE = [
@@ -82,6 +98,12 @@ def problems_with(brief: dict, sources: dict[str, Source]) -> list[str]:
             problems.append(
                 f"Fact {n}: {', '.join(sorted(missing))} isn't in the quote. "
                 "Every number must be in the quote, and don't work out numbers of your own."
+            )
+        guessed = currencies_in(text) - currencies_in(quote)
+        if guessed:
+            problems.append(
+                f"Fact {n}: the quote doesn't say {' or '.join(sorted(guessed))}. Quote words that name the "
+                "currency, or write the amount the way the quote does."
             )
         phrase = advice_in(text)
         if phrase:

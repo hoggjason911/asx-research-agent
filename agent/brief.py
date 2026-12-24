@@ -1,4 +1,5 @@
 """Turning an accepted brief into a Markdown page."""
+import re
 from datetime import date
 
 from .sources import Source
@@ -20,7 +21,8 @@ def to_markdown(ticker: str, brief: dict, sources: dict[str, Source], today: dat
     used = list(dict.fromkeys(f["source_id"] for f in brief["facts"]))
     number = {source_id: n for n, source_id in enumerate(used, 1)}
 
-    lines = [f"# {brief['company']} (ASX: {ticker})", "", f"Brief written {(today or date.today()).isoformat()}", ""]
+    company = re.sub(r"\s*\((?:ASX:\s*)?" + re.escape(ticker) + r"\)\s*$", "", brief["company"], flags=re.IGNORECASE)
+    lines = [f"# {company} (ASX: {ticker})", "", f"Brief written {(today or date.today()).isoformat()}", ""]
     lines += ["## What the sources say", ""]
     lines += [f"- **{f['topic'].capitalize()}:** {f['text']} [{number[f['source_id']]}]" for f in brief["facts"]]
     if not brief["facts"]:

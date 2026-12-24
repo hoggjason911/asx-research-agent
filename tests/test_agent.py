@@ -52,6 +52,19 @@ class Checks(unittest.TestCase):
     def test_number_not_in_quote(self):
         self.assertIn("15", problems([fact("Revenue rose 15% to $84.2 million.")])[0])
 
+    def test_currency_the_quote_doesnt_name(self):
+        # From the first real run: the article only said "$", and the brief said US$.
+        found = problems([fact("Revenue rose 12% to US$84.2 million.")])
+        self.assertIn("US dollars", found[0])
+        self.assertIn("Australian dollars", problems([fact("Revenue rose 12% to A$84.2 million.")])[0])
+
+    def test_currency_in_the_quote(self):
+        for text in ("A dividend of 99 US cents.", "Paid US$1.72, or A$2.60.", "Paid USD 5", "Paid 5 euros"):
+            self.assertTrue(checks.currencies_in(text), text)
+        self.assertEqual(checks.currencies_in("US$1.72 a share"), checks.currencies_in("172 US cents per share"))
+        for text in ("Revenue was $84.2 million, up 12%.", "The bus $5 fare", "It approved a $4 billion mine."):
+            self.assertEqual(checks.currencies_in(text), set(), text)
+
     def test_tiny_quote(self):
         self.assertIn("too short", problems([fact("Revenue rose.", "Revenue")])[0])
 
@@ -274,6 +287,12 @@ class Page(unittest.TestCase):
         self.assertIn("Revenue rose 12% to $84.2 million. [1]", page)
         self.assertIn("1. Results (saved file: results.txt)", page)
         self.assertIn("\u201cRevenue was $84.2 million, up 12%\u201d", page)
+
+
+    def test_heading_shows_the_code_once(self):
+        for name in ("Test Co", "Test Co (ASX: ZZQ)", "Test Co (zzq)"):
+            page = to_markdown("ZZQ", {"company": name, "facts": [fact()], "open_questions": []}, {"S1": S1})
+            self.assertTrue(page.startswith("# Test Co (ASX: ZZQ)\n"), page[:40])
 
 
 class Scorer(unittest.TestCase):

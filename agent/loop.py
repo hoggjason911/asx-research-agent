@@ -9,9 +9,12 @@ short, factual brief for someone who will do their own thinking.
 
 How to work:
 - Start with the saved files, because the user picked those. Then search the web if you can.
-- Prefer the company's own announcements and reports. Use news to fill gaps.
+- Make your first search for the company's own website: its latest results, reports and media \
+releases. Open those pages before any news. Use news only for what the company's pages don't cover.
+- If you couldn't open any of the company's own pages, say so in open_questions.
 - Check dates. If a newer source changes an older one, report the newer one and say it changed.
-- Stop when you have the main points. Five to eight facts is plenty.
+- Stop when you have the main points. Five to eight facts is plenty. If you're told your \
+budget is running low, hand in what you have.
 
 What goes in the brief:
 - Each fact is one plain sentence with one source and an exact quote that proves it.
