@@ -145,7 +145,7 @@ To give it documents to read first, save them in `inbox/`. Briefs are saved in `
 .venv\Scripts\python run_list.py --max 3
 ```
 
-This works through [`companies.csv`](companies.csv), which you can edit. It starts with ten of the biggest Australian companies on the ASX (checked against three rankings, the newest dated 22 December 2026) and five well-known ones from overseas.
+This works through [`companies.csv`](companies.csv), which you can edit. It starts with 15 well-known names: eight on the ASX and seven from overseas, in turn, so a run that's cut short still gives you a mix.
 
 - **Stop and start:** each brief is saved when it's done. Run the same command again and it carries on with the ones that are left. `--again` starts over.
 - **Plan limits:** when your Claude plan runs out, it stops and says when the limit resets. The company it was on is started again next time.

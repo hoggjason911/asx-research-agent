@@ -1,16 +1,16 @@
 exchange,code,name
 ASX,BHP,BHP Group
-ASX,CBA,Commonwealth Bank of Australia
-ASX,WBC,Westpac Banking Corporation
-ASX,ANZ,ANZ Group Holdings
-ASX,NAB,National Australia Bank
-ASX,CSL,CSL Limited
-ASX,MQG,Macquarie Group
-ASX,WES,Wesfarmers
-ASX,WDS,Woodside Energy Group
-ASX,GMG,Goodman Group
 NASDAQ,AAPL,Apple
+ASX,QAN,Qantas Airways
+NASDAQ,TSLA,Tesla
+ASX,CBA,Commonwealth Bank of Australia
+NYSE,DIS,Walt Disney
+ASX,WOW,Woolworths Group
 NASDAQ,NVDA,NVIDIA
+ASX,TLS,Telstra Group
 NYSE,MCD,McDonald's
+ASX,WES,Wesfarmers
 TSE,7203,Toyota Motor
+ASX,CSL,CSL Limited
 SIX,NESN,Nestlé
+ASX,WDS,Woodside Energy Group
