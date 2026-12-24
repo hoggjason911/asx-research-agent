@@ -4,9 +4,11 @@ import json
 import tempfile
 import threading
 import unittest
+import urllib.error
 from datetime import date
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import anthropic
@@ -75,7 +77,7 @@ class Checks(unittest.TestCase):
         self.assertTrue(problems())
 
     def test_number_formats(self):
-        self.assertEqual(checks.numbers_in("1,200 and 3.0 and 0.5"), {"1200", "3", ".5"})
+        self.assertEqual(checks.numbers_in("1,200 and 3.0 and 0.5"), {"1200", "3", "0.5"})
 
     def test_advice_is_caught(self):
         for text in ["Investors should buy before the results.", "This is a strong buy.", "The shares look cheap.",
@@ -134,6 +136,120 @@ class Loop(unittest.TestCase):
         run_agent(ScriptedClient(says(picks("read_saved_file", name=demo.RESULTS, part=1), stop="max_tokens")),
                   "task", box, say=quiet)
         self.assertEqual(box.sources, {})
+
+
+def page(location="https://www.example.com/news", text="", **links):
+    return Source("S2", "A page", location, text, links)
+
+
+class LessonsFromTheFirst15(unittest.TestCase):
+    """The first 15 briefs had 121 facts, and 3 didn't hold up. These tests stop the same things happening again."""
+
+    LIST = """<title>News</title><a href="/news/cto"><h3>Example Co names Kim Lee to the new role of technology chief</h3></a>
+        <a href="https://elsewhere.org/x">Example Co takes over the whole wide world today</a>
+        <p>Example Co is a made-up company that sells things to people in several countries.</p>"""
+
+    def problems(self, source, quote, text="Kim Lee is technology chief.", **more):
+        facts = [{"topic": "people", "text": text, "quote": quote, "source_id": "S2", **more}]
+        return " ".join(checks.problems_with({"facts": facts, "open_questions": []}, {"S2": source},
+                                             today=date(2026, 12, 24)))
+
+    def test_a_headline_isnt_a_source(self):
+        title, text, links = sources.read_html(self.LIST, "https://www.example.com/news")
+        source = Source("S2", title, "https://www.example.com/news", text, links)
+        found = self.problems(source, "Example Co names Kim Lee to the new role of technology chief")
+        self.assertIn("https://www.example.com/news/cto", found)
+        self.assertEqual(self.problems(source, "a made-up company that sells things to people"), "")
+
+    def test_a_storys_own_headline_is_fine(self):
+        url = "https://www.example.com/news/cto?utm=1"
+        title, text, links = sources.read_html('<a href="/news/cto#share">Example Co names Kim Lee as chief</a>', url)
+        self.assertEqual(self.problems(Source("S2", title, url, text, links), "Example Co names Kim Lee as chief"), "")
+
+    def test_it_can_then_open_that_story_but_only_on_the_same_site(self):
+        pages = {"https://www.example.com/news": sources.read_html(self.LIST, "https://www.example.com/news")}
+        box = Toolbox(FIXTURES, fetch=lambda url: pages.get(url, ("Story", "The whole story", {})))
+        box.found_urls.add("https://www.example.com/news")
+        box.run("read_page", {"url": "https://www.example.com/news", "part": 1})
+        blank = {"topic": "people", "text": "x", "source_id": "S1"}
+        box.run("submit_brief", {"company": "Example", "open_questions": [], "facts": [
+            {**blank, "quote": "Example Co names Kim Lee to the new role of technology chief"},
+            {**blank, "quote": "Example Co takes over the whole wide world today"}]})
+        self.assertFalse(box.run("read_page", {"url": "https://www.example.com/news/cto", "part": 1})[1])
+        self.assertTrue(box.run("read_page", {"url": "https://elsewhere.org/x", "part": 1})[1])
+
+    def test_dates_the_way_sites_write_them(self):
+        for text in ("Published 24 September 2026", "September 24, 2026", "Sept. 24", "on Thursday, Sep 24th", "24-Sep-2026",
+                     "24.09.26", "24/09/2026", "9/24/2026", "2026-09-24T10:00", "the 24th of September"):
+            self.assertTrue(checks.date_is_in("2026-09-24", page(text=text)), text)
+        self.assertTrue(checks.date_is_in("2026-09-24", page("https://example.com/2026/09/24/story")))
+        self.assertTrue(checks.date_is_in("2026-09", page(text="In September it said")))
+        for text in ("25 September 2026", "124 September", "24 October 2026", "24 marches", "2026-09-2", ""):
+            self.assertFalse(checks.date_is_in("2026-09-24", page(text=text)), text)
+
+    def test_a_date_has_to_be_on_the_page(self):
+        source = page(text="Kim Lee was named technology chief on 1 December 2026.")
+        quote = "Kim Lee was named technology chief"
+        self.assertEqual(self.problems(source, quote, date="2026-12-01"), "")
+        self.assertEqual(self.problems(source, quote, date=""), "")
+        self.assertIn("isn't on that page", self.problems(source, quote, date="2026-12-05"))
+        self.assertIn("future", self.problems(source, quote, date="2027-01-01"))
+        self.assertIn("YYYY-MM-DD", self.problems(source, quote, date="1 December"))
+
+    def test_how_well_a_fact_is_backed(self):
+        box = {"news": page("https://news.com.au/a"), "wire": page("https://www.prnewswire.com/a"),
+               "own": page("https://investors.example.com/a"), "court": page("https://www.hcourt.gov.au/a"),
+               "file": page("saved.pdf"), "fake": page("https://notexample.com/a")}
+        for one, two, expected in [("news", "", "one source"), ("news", "fake", "two sources"), ("own", "", "official"),
+                                   ("news", "own", "official"), ("wire", "", "official"), ("court", "", "official"),
+                                   ("file", "", "official"), ("fake", "", "one source")]:
+            fact = {"source_id": one, "second_source_id": two}
+            self.assertEqual(checks.backing(fact, box, "www.example.com"), expected, (one, two))
+        self.assertEqual(checks.backing({"source_id": "own"}, box, ""), "one source")
+
+    def test_a_second_source_has_to_confirm_it(self):
+        first = page("https://www.news.com.au/a", "It bought back shares worth $644 million this year.")
+        good = Source("S3", "B", "https://other.com/b", "The buy-back has reached $644 million so far.")
+        same_site = Source("S4", "C", "https://finance.news.com.au/c", good.text)
+        other_number = Source("S5", "D", "https://third.com/d", "The buy-back has reached $700 million so far.")
+
+        def check(second, quote):
+            return " ".join(checks.problems_with({"open_questions": [], "facts": [{
+                "text": "It bought back $644 million of shares.", "quote": "bought back shares worth $644 million",
+                "source_id": "S2", "second_source_id": second, "second_quote": quote}]},
+                {"S2": first, "S3": good, "S4": same_site, "S5": other_number}))
+
+        self.assertEqual(check("S3", "The buy-back has reached $644 million"), "")
+        self.assertIn("different website", check("S4", "The buy-back has reached $644 million"))
+        self.assertIn("all the fact's numbers", check("S5", "The buy-back has reached $700 million"))
+        self.assertIn("isn't in S3", check("S3", "The buy-back has reached $900 million"))
+        self.assertIn("isn't a source", check("S9", "The buy-back has reached $644 million"))
+
+    def test_the_reader_is_told_when_theres_only_one_source(self):
+        one = {**fact(), "source_id": "S2", "date": "2026-12-01", "second_source_id": "", "second_quote": ""}
+        brief = {"company": "Example", "company_website": "example.com", "facts": [one], "open_questions": []}
+        shown = to_markdown("ASX: ZZQ", brief, {"S2": page("https://news.com.au/a")}, today=date(2026, 12, 24))
+        self.assertIn("(1 December 2026) [1] *Only one source", shown)
+        self.assertNotIn("Only one", to_markdown("ASX: ZZQ", brief, {"S2": page()}, today=date(2026, 12, 24)))
+
+    def test_a_site_that_turns_it_away_is_reported_as_that(self):
+        def refuse(url, timeout=20):
+            raise urllib.error.HTTPError(url, 403, "Forbidden", {}, io.BytesIO())
+
+        sources._robots_cache.clear()
+        with mock.patch.object(sources, "_open", refuse), self.assertRaises(SourceError) as caught:
+            sources.fetch_page("https://example.com/a")
+        sources._robots_cache.clear()
+        self.assertIn("turns this agent away", str(caught.exception))
+
+    def test_contact_email_goes_to_the_sec_only(self):
+        sent = []
+        opener = SimpleNamespace(open=lambda request, timeout: sent.append(request.get_header("User-agent")))
+        with (mock.patch.object(config, "SEC_CONTACT", "me@example.com"),
+              mock.patch.object(sources.urllib.request, "build_opener", lambda *_: opener)):
+            for url in ("https://www.sec.gov/a", "https://example.com/a", "https://notsec.gov/a", "https://sec.gov.evil.com/"):
+                sources._open(url)
+        self.assertEqual(["me@example.com" in agent for agent in sent], [True, False, False, False])
 
 
 class WebAndFiles(unittest.TestCase):
@@ -265,7 +381,7 @@ class Downloads(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def test_web_page(self):
-        title, text = sources.fetch_page(self.root + "/page")
+        title, text, _ = sources.fetch_page(self.root + "/page")
         self.assertEqual(title, "News")
         self.assertIn("$84.2 million", text)
 

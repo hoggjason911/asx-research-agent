@@ -16,7 +16,8 @@ RESULTS = "2026-08-20-full-year-results.txt"
 
 
 def fact(topic, text, quote):
-    return {"topic": topic, "text": text, "source_id": "S1", "quote": quote}
+    return {"topic": topic, "text": text, "date": "2026-08-20", "source_id": "S1", "quote": quote,
+            "second_source_id": "", "second_quote": ""}
 
 
 REVENUE = fact("results", "Revenue rose 12% to $84.2 million.",

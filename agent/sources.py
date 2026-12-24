@@ -4,10 +4,10 @@ import ipaddress
 import urllib.error
 import urllib.request
 import urllib.robotparser
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from pypdf import PdfReader
 
@@ -24,6 +24,7 @@ class Source:
     title: str
     location: str  # a web address or a file name
     text: str
+    links: dict[str, str] = field(default_factory=dict)   # the words of each link on a page, and where it goes
 
 
 # ---------- which addresses are allowed ----------
@@ -62,7 +63,10 @@ class CheckedRedirects(urllib.request.HTTPRedirectHandler):
 
 
 def _open(url: str, timeout: int = 20):
-    request = urllib.request.Request(url, headers={"User-Agent": config.USER_AGENT})
+    agent = config.USER_AGENT
+    if config.SEC_CONTACT and (host_of(url) == "sec.gov" or host_of(url).endswith(".sec.gov")):
+        agent += " " + config.SEC_CONTACT
+    request = urllib.request.Request(url, headers={"User-Agent": agent})
     return urllib.request.build_opener(CheckedRedirects).open(request, timeout=timeout)
 
 
@@ -75,12 +79,13 @@ def allowed_by_robots(url: str) -> bool:
     root = f"{parts.scheme}://{parts.netloc}"
     if root not in _robots_cache:
         rules = urllib.robotparser.RobotFileParser()
+        rules.turned_away = False
         try:
             with _open(root + "/robots.txt", timeout=10) as reply:
                 rules.parse(reply.read(500_000).decode("utf-8", "replace").splitlines())
         except urllib.error.HTTPError as error:
             if error.code in (401, 403) or error.code >= 500:
-                rules.disallow_all = True   # told to stay out, or can't tell: stay out
+                rules.disallow_all = rules.turned_away = True   # won't even show its rules: stay out
             else:
                 rules.allow_all = True      # no robots.txt means no rules
         except OSError as error:
@@ -101,12 +106,16 @@ class _TextFromHTML(HTMLParser):
         self.title = ""
         self._skipping: list[str] = []
         self._in_title = False
+        self.links: list[tuple[str, str]] = []
+        self._link: tuple[str, list[str]] | None = None
 
     def handle_starttag(self, tag, attrs):
         if tag in self.SKIP:
             self._skipping.append(tag)
         elif tag == "title":
             self._in_title = True
+        elif tag == "a":
+            self._link = (dict(attrs).get("href") or "", [])
         elif tag in self.BREAK:
             self.out.append("\n")
         elif tag in ("td", "th"):
@@ -117,6 +126,9 @@ class _TextFromHTML(HTMLParser):
             self._skipping.pop()
         elif tag == "title":
             self._in_title = False
+        elif tag == "a" and self._link:
+            self.links.append((" ".join("".join(self._link[1]).split()), self._link[0]))
+            self._link = None
         elif tag in self.BREAK:
             self.out.append("\n")
 
@@ -125,6 +137,8 @@ class _TextFromHTML(HTMLParser):
             self.title += data
         elif not self._skipping:
             self.out.append(data)
+            if self._link:
+                self._link[1].append(data)
 
 
 def _tidy(text: str) -> str:
@@ -133,23 +147,47 @@ def _tidy(text: str) -> str:
 
 
 def text_from_html(html: str) -> tuple[str, str]:
+    return read_html(html)[:2]
+
+
+def read_html(html: str, url: str = "") -> tuple[str, str, dict[str, str]]:
+    """Returns (title, text, links to other pages)."""
     parser = _TextFromHTML()
     parser.feed(html)
     parser.close()
-    return " ".join(parser.title.split()), _tidy("".join(parser.out))
+    links = {}
+    for words, href in parser.links:
+        try:
+            target = urljoin(url, href)
+            if words and url and href and same_page(target) != same_page(url) and target.startswith("http"):
+                links[words] = target
+        except ValueError:      # a broken address
+            continue
+    return " ".join(parser.title.split()), _tidy("".join(parser.out)), links
+
+
+def same_page(url: str) -> str:
+    """The part of an address that says which page it is, so #share and ?utm= don't count."""
+    parts = urlsplit(url)
+    return (parts.hostname or "").removeprefix("www.") + parts.path.rstrip("/")
 
 
 def text_from_pdf(data: bytes) -> str:
     try:
-        return _tidy("\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages))
+        return _tidy("\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages[:config.MAX_PDF_PAGES]))
     except Exception as error:  # pypdf raises many kinds of error on a damaged file
         raise SourceError(f"That PDF couldn't be read ({type(error).__name__}).") from error
 
 
-def fetch_page(url: str) -> tuple[str, str]:
-    """Download one page or PDF. Returns (title, text)."""
+def fetch_page(url: str) -> tuple[str, str, dict[str, str]]:
+    """Download one page or PDF. Returns (title, text, links to other pages)."""
     check_url(url)
+    links = {}
     if not allowed_by_robots(url):
+        parts = urlsplit(url)
+        if _robots_cache[f"{parts.scheme}://{parts.netloc}"].turned_away:
+            raise SourceError(f"{parts.netloc} turns this agent away, so none of its pages can be read. "
+                              "Look for the same release on another site.")
         raise SourceError("That site asks automated tools not to read this page. Use another source.")
     try:
         with _open(url) as reply:
@@ -170,14 +208,14 @@ def fetch_page(url: str) -> tuple[str, str]:
             html = data.decode(charset, "replace")
         except LookupError:
             html = data.decode("utf-8", "replace")
-        title, text = text_from_html(html)
+        title, text, links = read_html(html, url)
     elif kind == "text/plain":
         title, text = "", _tidy(data.decode("utf-8", "replace"))
     else:
         raise SourceError(f"That's a {kind} file, which this agent can't read.")
     if len(text) < 200:
         raise SourceError("The page has almost no text. It may need a login or JavaScript.")
-    return title or url, text
+    return title or url, text, links
 
 
 READABLE = {".txt", ".md", ".pdf", ".html", ".htm"}

@@ -24,8 +24,8 @@ FIXTURES = Path(__file__).parent.parent / "evals" / "fixtures"
 RESETS = int(time.time()) + 3600
 PAGE = "https://example.com/results"
 COMPANY = "Quokka Lane Foods Limited (made up)"
-GOOD_BRIEF = {"company": COMPANY, "facts": [demo.REVENUE], "open_questions": demo.QUESTIONS}
-BAD_BRIEF = {"company": COMPANY, "facts": [demo.REVENUE, demo.PROFIT_DRAFT], "open_questions": demo.QUESTIONS}
+GOOD_BRIEF = {"company": COMPANY, "company_website": "", "facts": [demo.REVENUE], "open_questions": demo.QUESTIONS}
+BAD_BRIEF = {"company": COMPANY, "company_website": "", "facts": [demo.REVENUE, demo.PROFIT_DRAFT], "open_questions": demo.QUESTIONS}
 
 
 def ours(name, /, **args):

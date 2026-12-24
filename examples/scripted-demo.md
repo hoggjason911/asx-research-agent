@@ -6,10 +6,10 @@ Brief written 2026-12-01
 
 ## What the sources say
 
-- **Results:** Revenue rose 12% to $84.2 million. [1]
-- **Results:** Net profit after tax fell from $7.4 million to $6.1 million. [1]
-- **Money raised or returned:** The final dividend is 3.0 cents per share, fully franked. [1]
-- **People:** Chair Priya Raman is retiring in November 2026. [1]
+- **Results:** Revenue rose 12% to $84.2 million. (20 August 2026) [1]
+- **Results:** Net profit after tax fell from $7.4 million to $6.1 million. (20 August 2026) [1]
+- **Money raised or returned:** The final dividend is 3.0 cents per share, fully franked. (20 August 2026) [1]
+- **People:** Chair Priya Raman is retiring in November 2026. (20 August 2026) [1]
 
 ## Still open
 

@@ -12,7 +12,13 @@ How to work:
 - Make your first search for the company's own website: its latest results, reports and media \
 releases. Open those pages before any news. Use news only for what the company's pages don't cover.
 - If you couldn't open any of the company's own pages, say so in open_questions.
-- Check dates. If a newer source changes an older one, report the newer one and say it changed.
+- If the company's site can't be read, look for the same release on a news release site or a regulator's site.
+- A fact from anywhere else needs a second source on a different website, opened and quoted too. Prefer \
+established news outlets to sites that rewrite announcements automatically. If you can't find a second \
+source, leave that fact out unless it's important.
+- Open the story itself. A headline on a list of news isn't a source.
+- Check dates. News goes out of date, so before you use something more than two months old, look for \
+anything newer. If a newer source changes an older one, report the newer one and say it changed.
 - Stop when you have the main points. Five to eight facts is plenty. If you're told your \
 budget is running low, hand in what you have.
 

@@ -18,13 +18,14 @@ PRICE_PER_SEARCH = 10.00 / 1000
 
 # Brakes. An agent runs in a loop, so it needs a reason to stop.
 MAX_STEPS = 20          # calls to Claude in one run
-MAX_COST_USD = 1.00     # no new step starts once the estimate passes this. A real run on BHP came to 0.41
-MAX_SEARCHES = 5        # web searches in one run
+MAX_COST_USD = 1.25     # no new step starts once the estimate passes this. The first 15 averaged 0.53
+MAX_SEARCHES = 8        # web searches in one run, with a few to spare for second sources
 MAX_TOKENS = 16000      # longest single reply
 
 # Text is handed to Claude in parts this long (in characters).
 PART_LENGTH = 20_000
-MAX_DOWNLOAD_BYTES = 8_000_000
+MAX_DOWNLOAD_BYTES = 30_000_000   # results presentations can be big
+MAX_PDF_PAGES = 150
 
 # Sites the agent never searches or opens.
 BLOCKED_DOMAINS = [
@@ -33,6 +34,7 @@ BLOCKED_DOMAINS = [
     # https://www.asx.com.au/legals/terms-of-use
     "asx.com.au",
     "asxonline.com",
+    "cmfyapp.com",      # an app's copies of announcements from the ASX site
     # The other big exchanges' own sites. Their terms haven't been checked, so stay off them.
     "nasdaq.com",
     "nyse.com",
@@ -48,3 +50,11 @@ BLOCKED_DOMAINS = [
 
 # How the agent introduces itself to the websites it reads.
 USER_AGENT = "asx-research-agent/0.1 (personal research project)"
+
+# Sites that publish what companies themselves send out, word for word.
+RELEASE_SITES = ["prnewswire.com", "businesswire.com", "globenewswire.com", "investegate.co.uk"]
+
+# Optional. The US regulator's site has the official filings of many big companies. It lets a program
+# read them only if the program gives a contact email. Set SEC_CONTACT to yours if you're happy to
+# share it with them. It's sent to sec.gov and nowhere else.
+SEC_CONTACT = os.environ.get("SEC_CONTACT", "")

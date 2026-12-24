@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 from . import checks, config
-from .sources import Source, SourceError, fetch_page, list_inbox, read_inbox_file
+from .sources import Source, SourceError, fetch_page, host_of, list_inbox, read_inbox_file
 
 # ---------- what Claude is told about each tool ----------
 
@@ -72,6 +72,9 @@ SUBMIT_BRIEF = {
         "type": "object",
         "properties": {
             "company": {"type": "string", "description": "The company's name, without its share code"},
+            "company_website": {
+                "type": "string", "description": "The company's own website, such as bhp.com, or empty if you don't know",
+            },
             "facts": {
                 "type": "array",
                 "description": "The most important first",
@@ -79,15 +82,32 @@ SUBMIT_BRIEF = {
                     "type": "object",
                     "properties": {
                         "topic": {"type": "string", "enum": checks.TOPICS},
-                        "text": {"type": "string", "description": "One plain sentence saying what happened"},
+                        "text": {
+                            "type": "string",
+                            "description": "One plain sentence saying what happened. Leave out dates that "
+                                           "aren't in the quote, because date has its own place",
+                        },
+                        "date": {
+                            "type": "string",
+                            "description": "The day this happened or was published, as YYYY-MM-DD, or YYYY-MM if "
+                                           "there's no day. It has to be on the page. Empty if the page gives none",
+                        },
                         "source_id": {"type": "string", "description": "The source this came from, such as S1"},
                         "quote": {
                             "type": "string",
                             "description": "The words in that source that prove it, copied exactly, "
                                            "including every number in the fact",
                         },
+                        "second_source_id": {
+                            "type": "string",
+                            "description": "A source from a different website that says the same, or empty. Needed "
+                                           "most when source_id isn't the company, a release site or a government",
+                        },
+                        "second_quote": {
+                            "type": "string", "description": "The words in the second source that prove it, or empty",
+                        },
                     },
-                    "required": ["topic", "text", "source_id", "quote"],
+                    "required": ["topic", "text", "date", "source_id", "quote", "second_source_id", "second_quote"],
                     "additionalProperties": False,
                 },
             },
@@ -97,7 +117,7 @@ SUBMIT_BRIEF = {
                 "items": {"type": "string"},
             },
         },
-        "required": ["company", "facts", "open_questions"],
+        "required": ["company", "company_website", "facts", "open_questions"],
         "additionalProperties": False,
     },
 }
@@ -164,8 +184,7 @@ class Toolbox:
     def _show(self, location: str, part: int, load) -> str:
         source = next((s for s in self.sources.values() if s.location == location), None)
         if source is None:
-            title, text = load()
-            source = Source(f"S{len(self.sources) + 1}", title, location, text)
+            source = Source(f"S{len(self.sources) + 1}", location=location, **dict(zip(("title", "text", "links"), load())))
             self.sources[source.id] = source
         parts = max(1, -(-len(source.text) // config.PART_LENGTH))
         if not 1 <= part <= parts:
@@ -177,11 +196,21 @@ class Toolbox:
             f"-----\n{source.text[start:start + config.PART_LENGTH]}\n-----"
         )
 
-    def _submit_brief(self, company: str, facts: list, open_questions: list) -> str:
-        brief = {"company": company, "facts": facts, "open_questions": open_questions}
+    def _submit_brief(self, company: str, facts: list, open_questions: list, company_website: str = "") -> str:
+        brief = {"company": company, "company_website": company_website, "facts": facts,
+                 "open_questions": open_questions}
         problems = checks.problems_with(brief, self.sources)
         if problems:
             self.rejections += 1
+            self._allow_stories_behind_headlines(facts)
             raise SourceError("Not accepted yet:\n- " + "\n- ".join(problems))
         self.brief = brief
         return "Accepted."
+
+    def _allow_stories_behind_headlines(self, facts: list) -> None:
+        """If a fact quotes a headline, let Claude open the story, as long as it's on the same site."""
+        for fact in facts:
+            source = self.sources.get(fact.get("source_id", ""))
+            link = source and checks.headline_link(fact.get("quote", ""), source)
+            if link and host_of(link) == host_of(source.location):
+                self.found_urls.add(link)

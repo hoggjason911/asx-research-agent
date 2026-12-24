@@ -33,8 +33,12 @@ Telling an AI "don't make things up" isn't enough. So when Claude hands in a bri
 | The quote appears word for word in a source opened in this run | Made-up quotes and sources |
 | Every number in the fact is also in its quote | Wrong figures, and sums nobody published |
 | A fact that names a currency has a quote that names it too | Guessing whether "$" is Australian or US |
+| The date it gives is on the page | Old news passed off as new |
+| The quote isn't just a headline linking to another page | Facts from stories it never opened |
 | Statements need a source, and anything else must be a question | Guesses dressed up as facts |
 | No wording that sounds like advice | "Strong buy", "looks cheap" |
+
+A fact that doesn't come from the company, a release site or a government needs a second source on a different website. If the agent can't find one, the brief says "Only one source" next to that fact.
 
 If a check fails, the brief goes back with the reason and Claude fixes it.
 
@@ -80,6 +84,16 @@ The brief it ends with is in [`examples/scripted-demo.md`](examples/scripted-dem
 ## See a real one
 
 [**The first real run, on BHP**](examples/first-real-run-bhp.md) shows what the agent wrote, whether it was right, and what the run showed was broken. It took 14 steps, and the checks sent one draft back.
+
+Then it ran on 15 companies. Of the 121 facts it wrote, 118 held up when they were checked afterwards, with Claude's help, against company documents or a second report. The other three taught it the most:
+
+| What went wrong | What changed |
+|---|---|
+| It repeated an article's date for Woodside's job cuts. Woodside had confirmed the cuts but gave no date | One news article isn't enough now. The company's own presentation was also too big to open, so the size limit went up |
+| It said McDonald's was discussing a new menu. The story was three months old, and the menu was already being tested | Every fact shows its date, and the agent has to look for newer news. A warning on old facts is the next piece to build |
+| A Telstra buy-back total came from one automated report, and nothing else confirmed it | It has to find a second source, or say there's only one |
+
+Some facts also came from headlines on a list of news, so now it has to open the story.
 
 ## Run it for real
 
@@ -160,7 +174,7 @@ This works through [`companies.csv`](companies.csv), which you can edit. It star
 - **Claude:** the model in `config.py` costs $2 per million tokens read and $10 per million written. [Current prices](https://platform.claude.com/docs/en/about-claude/pricing)
 - **Web search:** $10 per 1,000 searches.
 
-**The brakes** work on both: at most 20 steps and 5 searches, and no new step once a run's estimate at API prices passes $1.00. A step already under way can go a little over.
+**The brakes** work on both: at most 20 steps and 8 searches, and no new step once a run's estimate at API prices passes $1.25. The first 15 runs averaged $0.53. A step already under way can go a little over.
 
 Each run prints its estimate at the end.
 
@@ -197,16 +211,19 @@ AI answers vary, so use `--runs 3` for a fairer score.
 
 | | With real Claude | With a pretend Claude |
 |---|---|---|
-| Claude plan | One run on BHP, on Ubuntu under Windows, 24 December 2026 | Yes |
+| Claude plan | 16 runs on 15 companies, on Ubuntu under Windows, 24 December 2026 | Yes |
 | API | Not yet | Yes |
 | The six evals | Not yet | The scorer only |
-| Changes made after the BHP run, including the list and overseas companies | Not yet | Yes |
+| The list and overseas companies | Yes, all 15 | Yes |
+| Changes made after those runs | Not yet | Yes |
 | Plain Windows and Mac commands | Not yet | Not yet |
 
 ## Where it gets its facts
 
 - **It never opens the ASX website.** [ASX's terms](https://www.asx.com.au/legals/terms-of-use) don't allow robots, scrapers or similar software. Companies usually post the same announcements on their own investor pages. You can also save one into `inbox/` yourself for your own use.
 - **It stays off other big exchanges' websites too**, such as Nasdaq's and London's, because their terms haven't been checked.
+- **Some company sites turn it away**, BHP's and Nestlé's among them. It stays out, and looks for the same release somewhere else.
+- **US filings are optional.** Many big companies file with the US regulator, whose site [only lets programs in](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) if they give a contact email. To use it, set `SEC_CONTACT` to your email before a run. It goes to sec.gov and nowhere else. This hasn't been tried on the real site yet.
 - **It has no share prices.** Yahoo Finance is the usual free source, but the popular [yfinance](https://pypi.org/project/yfinance/0.2.39) library says that data is for personal use only.
 - **It skips forums**, because posts there are opinion.
 - **It asks first.** Before it opens a page, it checks the site's `robots.txt`, where sites say what automated tools may read.
@@ -240,6 +257,7 @@ tests/               Tests of the code
 
 ## Next
 
+- [ ] A warning on facts that are getting old
 - [ ] Share price change over a period, from a file you export yourself
 - [ ] Show only what's new since the last brief
 - [ ] A second agent that checks whether each quote really proves its fact

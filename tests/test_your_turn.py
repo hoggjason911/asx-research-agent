@@ -1,5 +1,6 @@
 """Tests for the pieces in agent/your_turn.py. Each is skipped until you build that piece."""
 import unittest
+from datetime import date
 
 from agent import your_turn
 from agent.scripted import ScriptedClient, picks, says
@@ -14,7 +15,27 @@ def built(function, *args):
         raise unittest.SkipTest("not built yet") from None
 
 
-class Piece1PriceChange(unittest.TestCase):
+class Piece1AgeNote(unittest.TestCase):
+    BRIEF = date(2026, 12, 24)
+
+    def test_old_news_gets_a_warning(self):
+        # The real one: a story from 24 September in a brief written on 24 December.
+        self.assertEqual(built(your_turn.age_note, date(2026, 9, 24), self.BRIEF),
+                         "This is 91 days old, so look for newer news.")
+
+    def test_recent_news_gets_nothing(self):
+        self.assertEqual(built(your_turn.age_note, date(2026, 12, 20), self.BRIEF), "")
+
+    def test_exactly_60_days_is_still_fine(self):
+        self.assertEqual(built(your_turn.age_note, date(2026, 10, 25), self.BRIEF), "")
+        self.assertEqual(built(your_turn.age_note, date(2026, 10, 24), self.BRIEF),
+                         "This is 61 days old, so look for newer news.")
+
+    def test_no_date(self):
+        self.assertEqual(built(your_turn.age_note, None, self.BRIEF), "The source gives no date.")
+
+
+class Piece2PriceChange(unittest.TestCase):
     def test_uses_last_close_before_a_weekend(self):
         # 16 August 2026 is a Sunday, so the last close is Friday the 14th.
         self.assertEqual(
@@ -36,7 +57,7 @@ class Piece1PriceChange(unittest.TestCase):
         self.fail("should raise ValueError")
 
 
-class Piece2NewFacts(unittest.TestCase):
+class Piece3NewFacts(unittest.TestCase):
     def test_only_new_quotes_come_back(self):
         old = {"facts": [{"text": "a", "quote": "Revenue was  $84.2 million"}]}
         repeat = {"text": "worded differently", "quote": "revenue was $84.2 million"}
@@ -44,7 +65,7 @@ class Piece2NewFacts(unittest.TestCase):
         self.assertEqual(built(your_turn.new_facts, old, {"facts": [repeat, fresh]}), [fresh])
 
 
-class Piece3SecondOpinion(unittest.TestCase):
+class Piece4SecondOpinion(unittest.TestCase):
     def test_reads_the_verdict(self):
         client = ScriptedClient(says(picks("verdict", supported=False, reason="The quote says it fell.")))
         fact = {"text": "Profit rose to $6.1 million.", "quote": "Profit fell to $6.1 million", "source_id": "S1"}

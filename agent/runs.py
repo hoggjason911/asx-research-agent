@@ -5,6 +5,7 @@ from pathlib import Path
 
 from . import config
 from .brief import to_markdown
+from .checks import backing
 from .company import Company
 from .loop import Result
 
@@ -27,11 +28,13 @@ def save(company: Company, result: Result, way: str, question: str | None = None
     if not result.brief:
         return steps
 
-    used = {fact["source_id"] for fact in result.brief["facts"]}
+    facts = [{**fact, "backing": backing(fact, result.toolbox.sources, result.brief.get("company_website", ""))}
+             for fact in result.brief["facts"]]
+    used = {source_id for fact in facts for source_id in (fact["source_id"], fact.get("second_source_id"))}
     record = {
         "exchange": company.exchange, "code": company.code, "name": company.name or result.brief["company"],
         "written": now.isoformat(timespec="minutes"), "question": question or QUESTION,
-        "facts": result.brief["facts"], "open_questions": result.brief["open_questions"],
+        "facts": facts, "open_questions": result.brief["open_questions"],
         "sources": {s.id: {"title": s.title, "location": s.location}
                     for s in result.toolbox.sources.values() if s.id in used},
         "run": {"model": config.MODEL, "effort": config.EFFORT, "way": way, "steps": result.steps,
