@@ -17,12 +17,14 @@ def _source_line(source: Source) -> str:
     return f"{title} (saved file)" if title == source.location else f"{title} (saved file: {source.location})"
 
 
-def to_markdown(ticker: str, brief: dict, sources: dict[str, Source], today: date | None = None) -> str:
+def to_markdown(company: str, brief: dict, sources: dict[str, Source], today: date | None = None) -> str:
     used = list(dict.fromkeys(f["source_id"] for f in brief["facts"]))
     number = {source_id: n for n, source_id in enumerate(used, 1)}
 
-    company = re.sub(r"\s*\((?:ASX:\s*)?" + re.escape(ticker) + r"\)\s*$", "", brief["company"], flags=re.IGNORECASE)
-    lines = [f"# {company} (ASX: {ticker})", "", f"Brief written {(today or date.today()).isoformat()}", ""]
+    # Claude sometimes puts the code in the name as well, so take it off. company looks like "ASX: BHP".
+    code = re.escape(company.split(": ")[-1])
+    name = re.sub(rf"\s*\((?:\w+:\s*)?{code}\)\s*$", "", brief["company"], flags=re.IGNORECASE)
+    lines = [f"# {name} ({company})", "", f"Brief written {(today or date.today()).isoformat()}", ""]
     lines += ["## What the sources say", ""]
     lines += [f"- **{f['topic'].capitalize()}:** {f['text']} [{number[f['source_id']]}]" for f in brief["facts"]]
     if not brief["facts"]:

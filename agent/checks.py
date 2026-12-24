@@ -32,12 +32,15 @@ def numbers_in(text: str) -> set[str]:
     return found
 
 
-# "$" alone could be Australian or US money, and ASX companies report in both.
+# "$" alone could be Australian, US or other money, and some ASX companies report in US dollars.
 CURRENCIES = {
     "US dollars": r"\bus\s?\$|\busd\b|\bus (?:dollars?|cents?)\b",
     "Australian dollars": r"(?<!\w)au?\$|\baud\b|\baustralian (?:dollars?|cents?)\b",
     "New Zealand dollars": r"\bnz\s?\$|\bnzd\b|\bnew zealand (?:dollars?|cents?)\b",
     "Canadian dollars": r"(?<!\w)ca?\$|\bcad\b|\bcanadian (?:dollars?|cents?)\b",
+    "Hong Kong dollars": r"\bhk\s?\$|\bhkd\b|\bhong kong (?:dollars?|cents?)\b",
+    "yen": r"\bjpy\b|\byen\b",
+    "Swiss francs": r"\bchf\b|\bswiss francs?\b",
     "pounds": r"\u00a3|\bgbp\b",
     "euros": r"\u20ac|\beur\b|\beuros?\b",
 }

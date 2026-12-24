@@ -50,4 +50,4 @@ if __name__ == "__main__":
     toolbox = Toolbox(Path(__file__).parent / "evals" / "fixtures" / "results", use_web=False)
     result = run_agent(script(), "Company: ASX code ZZQ", toolbox)
     print(f"\nStopped because {result.stopped_because}.\n")
-    print(to_markdown("ZZQ", result.brief, toolbox.sources, today=date(2026, 12, 1)))
+    print(to_markdown("ASX: ZZQ", result.brief, toolbox.sources, today=date(2026, 12, 1)))

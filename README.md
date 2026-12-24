@@ -1,6 +1,6 @@
 # ASX research agent
 
-An AI agent that researches a company on the Australian Securities Exchange and writes a short brief. Every line has a source and the exact words that prove it. It never says buy, sell or hold.
+An AI agent that researches a listed company and writes a short brief. It was built for the Australian Securities Exchange (ASX), and it can cover companies on 14 other exchanges too. Every line has a source and the exact words that prove it. It never says buy, sell or hold.
 
 > General information only, not financial advice. AI makes mistakes, so check anything you plan to rely on.
 
@@ -10,7 +10,7 @@ A chatbot answers in one go. This one is given a goal and some tools, and Claude
 
 ```mermaid
 flowchart TD
-    A[You give it an ASX code] --> B{Claude picks the next step}
+    A[You give it a company code] --> B{Claude picks the next step}
     B -->|web_search| C[Find pages]
     B -->|read_page| D[Read a page or PDF]
     B -->|list and read saved files| E[Read your inbox folder]
@@ -131,20 +131,36 @@ These are the Windows commands. On a Mac or Linux, use `.venv/bin/python`.
 .venv\Scripts\python research.py BHP --question "What changed in the latest production report?"
 .venv\Scripts\python research.py BHP --files-only
 .venv\Scripts\python research.py BHP --with api
+.venv\Scripts\python research.py NASDAQ:AAPL
 ```
+
+A code on its own means the ASX. Anywhere else, put the exchange first, because the same code can mean different companies in different places. The exchanges it knows are in [`agent/company.py`](agent/company.py), and you can add more.
 
 To give it documents to read first, save them in `inbox/`. Briefs are saved in `briefs/`, each with a list of the steps it took. Git ignores both folders.
 
+### Run a whole list
+
+```powershell
+.venv\Scripts\python run_list.py
+.venv\Scripts\python run_list.py --max 3
+```
+
+This works through [`companies.csv`](companies.csv), which you can edit. It starts with ten of the biggest Australian companies on the ASX (checked against three rankings, the newest dated 22 December 2026) and five well-known ones from overseas.
+
+- **Stop and start:** each brief is saved when it's done. Run the same command again and it carries on with the ones that are left. `--again` starts over.
+- **Plan limits:** when your Claude plan runs out, it stops and says when the limit resets. The company it was on is started again next time.
+- **One file to share:** every brief also goes into `briefs/all-briefs.txt`, as JSON. Add `--copy-to` and a folder to get a copy there.
+
 ### Cost
 
-**With your plan:** nothing extra. Runs share your plan's [usage limits](https://support.claude.com/en/articles/11145838) with the Claude app. If you've turned on usage credits, going past a limit can cost money. You can turn them off in Claude's settings, under Usage.
+**With your plan:** nothing extra. Runs share your plan's [usage limits](https://support.claude.com/en/articles/11145838) with the Claude app. If you've turned on usage credits, Claude can carry on past a limit and charge you for it. The agent stops when it sees that happen, but a step or two could still be charged. To rule that out, turn usage credits off in Claude's settings, under Usage.
 
 **With the API** (checked 24 December 2026, in US dollars):
 
 - **Claude:** the model in `config.py` costs $2 per million tokens read and $10 per million written. [Current prices](https://platform.claude.com/docs/en/about-claude/pricing)
 - **Web search:** $10 per 1,000 searches.
 
-**The brakes** work on both: at most 20 steps and 5 searches, and no new step once a run's estimate at API prices passes $0.50. A step already under way can go a little over.
+**The brakes** work on both: at most 20 steps and 5 searches, and no new step once a run's estimate at API prices passes $1.00. A step already under way can go a little over.
 
 Each run prints its estimate at the end.
 
@@ -184,12 +200,13 @@ AI answers vary, so use `--runs 3` for a fairer score.
 | Claude plan | One run on BHP, on Ubuntu under Windows, 24 December 2026 | Yes |
 | API | Not yet | Yes |
 | The six evals | Not yet | The scorer only |
-| Changes made after the BHP run | Not yet | Yes |
+| Changes made after the BHP run, including the list and overseas companies | Not yet | Yes |
 | Plain Windows and Mac commands | Not yet | Not yet |
 
 ## Where it gets its facts
 
 - **It never opens the ASX website.** [ASX's terms](https://www.asx.com.au/legals/terms-of-use) don't allow robots, scrapers or similar software. Companies usually post the same announcements on their own investor pages. You can also save one into `inbox/` yourself for your own use.
+- **It stays off other big exchanges' websites too**, such as Nasdaq's and London's, because their terms haven't been checked.
 - **It has no share prices.** Yahoo Finance is the usual free source, but the popular [yfinance](https://pypi.org/project/yfinance/0.2.39) library says that data is for personal use only.
 - **It skips forums**, because posts there are opinion.
 - **It asks first.** Before it opens a page, it checks the site's `robots.txt`, where sites say what automated tools may read.
@@ -201,6 +218,8 @@ You can change the blocked list in [`agent/config.py`](agent/config.py). A site'
 
 ```text
 research.py          Run the agent on a company
+run_list.py          Run it on every company in a list
+companies.csv        The list
 demo.py              Free scripted demo
 agent/loop.py        The agent loop and its instructions (API)
 agent/plan_loop.py   The same agent run by Claude Code (Claude plan)
@@ -208,6 +227,8 @@ agent/ways_to_run.py Picks between the two
 agent/tools.py       The tools Claude can pick
 agent/checks.py      The rules a brief has to pass
 agent/sources.py     Reads web pages, PDFs and saved files
+agent/company.py     Company codes and exchanges
+agent/runs.py        Saves each run
 agent/brief.py       Writes the Markdown page
 agent/config.py      Model, spending limit and blocked sites
 agent/scripted.py    The stand-in for Claude in the demo and tests

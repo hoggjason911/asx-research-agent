@@ -5,6 +5,7 @@ Free, and nothing leaves the computer. Skipped until requirements-plan.txt is in
 import json
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,6 +21,7 @@ except ImportError:
     plan_loop = None
 
 FIXTURES = Path(__file__).parent.parent / "evals" / "fixtures"
+RESETS = int(time.time()) + 3600
 PAGE = "https://example.com/results"
 COMPANY = "Quokka Lane Foods Limited (made up)"
 GOOD_BRIEF = {"company": COMPANY, "facts": [demo.REVENUE], "open_questions": demo.QUESTIONS}
@@ -36,6 +38,8 @@ class PretendClaude(ThreadingHTTPServer):
     def __init__(self, *script):
         super().__init__(("127.0.0.1", 0), Handler)
         self.script, self.requests, self.searches = list(script), [], []
+        self.limit_after = None     # set to a number to make the plan run out after that many replies
+        self.credits = False        # True means paid usage credits take over when it does
 
     def reply_to(self, body):
         if any(t.get("type", "").startswith("web_search") for t in body.get("tools", [])):
@@ -65,6 +69,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         self.server.sign_in = {k.lower(): v for k, v in self.headers.items()}
+        used_up = self.server.limit_after is not None and len(self.server.requests) >= self.server.limit_after
+        self.limits = {"status": "rejected" if used_up else "allowed", "reset": str(RESETS),
+                       "representative-claim": "five_hour"}
+        if used_up and self.server.credits:
+            self.limits |= {"overage-status": "allowed", "overage-in-use": "true"}
+        elif used_up:
+            self.answer("application/json", '{"type": "error", "error": {"type": "rate_limit_error", "message": "x"}}', 429)
+            return
         blocks, stop = self.server.reply_to(body)
         usage = {"input_tokens": 100, "output_tokens": 10}
         message = {"id": "msg_1", "type": "message", "role": "assistant", "model": body["model"], "content": blocks,
@@ -88,9 +100,11 @@ class Handler(BaseHTTPRequestHandler):
         events.append({"type": "message_stop"})
         self.answer("text/event-stream", "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events))
 
-    def answer(self, kind, text):
+    def answer(self, kind, text, code=200):
         data = text.encode()
-        self.send_response(200)
+        self.send_response(code)
+        for name, value in self.limits.items():
+            self.send_header("anthropic-ratelimit-unified-" + name, value)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
@@ -102,9 +116,10 @@ class Handler(BaseHTTPRequestHandler):
 
 @unittest.skipIf(plan_loop is None, "needs requirements-plan.txt")
 class PlanRoute(unittest.TestCase):
-    def run_with(self, *script, toolbox=None):
+    def run_with(self, *script, toolbox=None, limit_after=None, credits=False):
         toolbox = toolbox or Toolbox(FIXTURES / "results", use_web=False)
         claude = PretendClaude(*script)
+        claude.limit_after, claude.credits = limit_after, credits
         self.addCleanup(claude.server_close)
         self.addCleanup(claude.shutdown)
         threading.Thread(target=claude.serve_forever, daemon=True).start()
@@ -175,6 +190,18 @@ class PlanRoute(unittest.TestCase):
             result, claude = self.run_with(*[ours("list_saved_files")] * 6)
         self.assertEqual(result.stopped_because, "it used all 3 steps")
         self.assertEqual(len(claude.requests), 3)
+
+    def test_stops_when_the_plan_runs_out(self):
+        result, _ = self.run_with(*[ours("list_saved_files")] * 5, limit_after=2)
+        self.assertTrue(result.hit_limit)
+        self.assertEqual(result.limit_resets_at, RESETS)
+        self.assertIsNone(result.brief)
+
+    def test_stops_before_running_on_paid_credits(self):
+        result, claude = self.run_with(*[ours("list_saved_files")] * 5, limit_after=2, credits=True)
+        self.assertTrue(result.hit_limit)
+        self.assertIn("usage limit", result.stopped_because)
+        self.assertLessEqual(len(claude.requests), 4)       # not all the way to the end
 
     def test_signed_out_says_what_to_do(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:

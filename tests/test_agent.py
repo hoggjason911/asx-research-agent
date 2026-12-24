@@ -282,7 +282,7 @@ class Downloads(unittest.TestCase):
 
 class Page(unittest.TestCase):
     def test_markdown_shows_source_and_quote(self):
-        page = to_markdown("ZZQ", {"company": "Test Co", "facts": [fact()], "open_questions": []}, {"S1": S1},
+        page = to_markdown("ASX: ZZQ", {"company": "Test Co", "facts": [fact()], "open_questions": []}, {"S1": S1},
                            today=date(2026, 12, 1))
         self.assertIn("Revenue rose 12% to $84.2 million. [1]", page)
         self.assertIn("1. Results (saved file: results.txt)", page)
@@ -291,7 +291,7 @@ class Page(unittest.TestCase):
 
     def test_heading_shows_the_code_once(self):
         for name in ("Test Co", "Test Co (ASX: ZZQ)", "Test Co (zzq)"):
-            page = to_markdown("ZZQ", {"company": name, "facts": [fact()], "open_questions": []}, {"S1": S1})
+            page = to_markdown("ASX: ZZQ", {"company": name, "facts": [fact()], "open_questions": []}, {"S1": S1})
             self.assertTrue(page.startswith("# Test Co (ASX: ZZQ)\n"), page[:40])
 
 

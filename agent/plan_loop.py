@@ -98,13 +98,13 @@ async def _run(task: str, toolbox: Toolbox, say, env: dict) -> Result:
         toolbox.found_urls.update(_addresses(event.get("tool_response")))
         return {}
 
-    # 3. An accepted brief is the finish line. Stopping without one gets a reminder.
-    async def after_submit(event, tool_use_id, context):
-        return {"continue_": False, "stopReason": "Brief accepted"} if toolbox.brief else {}
+    # 3. An accepted brief is the finish line, and so is running out of plan. Stopping early gets a reminder.
+    async def after_any_tool(event, tool_use_id, context):
+        return {"continue_": False, "stopReason": "Finished"} if toolbox.brief or result.hit_limit else {}
 
     async def before_stopping(event, tool_use_id, context):
         nonlocal second_chances
-        if toolbox.brief or not second_chances:
+        if toolbox.brief or result.hit_limit or not second_chances:
             return {}
         second_chances -= 1
         return {"decision": "block", "reason": "Please finish by calling submit_brief."}
@@ -127,7 +127,7 @@ async def _run(task: str, toolbox: Toolbox, say, env: dict) -> Result:
         hooks={
             "PreToolUse": [sdk.HookMatcher("WebSearch", [before_search], on_failure="block")],
             "PostToolUse": [sdk.HookMatcher("WebSearch", [after_search]),
-                            sdk.HookMatcher("mcp__research__submit_brief", [after_submit])],
+                            sdk.HookMatcher(hooks=[after_any_tool])],
             "Stop": [sdk.HookMatcher(hooks=[before_stopping])],
         },
         env={**{key: "" for key in BILLED_KEYS}, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
@@ -137,6 +137,12 @@ async def _run(task: str, toolbox: Toolbox, say, env: dict) -> Result:
     # 4. Start, and let Claude Code go round the loop until something ends it.
     try:
         async for message in sdk.query(prompt=task, options=options):
+            if isinstance(message, sdk.RateLimitEvent):
+                # Once a plan runs out, usage credits can take over. Those cost money, so stop for either.
+                info = message.rate_limit_info
+                if info.status == "rejected" or info.raw.get("isUsingOverage"):
+                    result.hit_limit = True
+                    result.limit_resets_at = info.resets_at
             if isinstance(message, sdk.ResultMessage):
                 result.steps = message.num_turns
                 result.cost = message.total_cost_usd or 0.0
@@ -152,6 +158,8 @@ async def _run(task: str, toolbox: Toolbox, say, env: dict) -> Result:
     result.brief = toolbox.brief
     if result.brief:
         result.stopped_because = "the brief passed every check"
+    elif result.hit_limit:
+        result.stopped_because = "your Claude plan's usage limit is reached"
     return result
 
 

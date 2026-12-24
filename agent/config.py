@@ -18,7 +18,7 @@ PRICE_PER_SEARCH = 10.00 / 1000
 
 # Brakes. An agent runs in a loop, so it needs a reason to stop.
 MAX_STEPS = 20          # calls to Claude in one run
-MAX_COST_USD = 0.50     # no new step starts once the estimate passes this
+MAX_COST_USD = 1.00     # no new step starts once the estimate passes this. A real run on BHP came to 0.41
 MAX_SEARCHES = 5        # web searches in one run
 MAX_TOKENS = 16000      # longest single reply
 
@@ -33,6 +33,12 @@ BLOCKED_DOMAINS = [
     # https://www.asx.com.au/legals/terms-of-use
     "asx.com.au",
     "asxonline.com",
+    # The other big exchanges' own sites. Their terms haven't been checked, so stay off them.
+    "nasdaq.com",
+    "nyse.com",
+    "londonstockexchange.com",
+    "jpx.co.jp",
+    "hkex.com.hk",
     # Yahoo Finance data is for personal use only, so it doesn't suit a public project.
     "yahoo.com",
     # Forums: posts there are opinion and rumour, not a source for a fact.

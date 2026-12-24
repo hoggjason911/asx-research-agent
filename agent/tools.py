@@ -71,7 +71,7 @@ SUBMIT_BRIEF = {
     "input_schema": {
         "type": "object",
         "properties": {
-            "company": {"type": "string", "description": "The company's name, without its ASX code"},
+            "company": {"type": "string", "description": "The company's name, without its share code"},
             "facts": {
                 "type": "array",
                 "description": "The most important first",

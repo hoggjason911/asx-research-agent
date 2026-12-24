@@ -4,8 +4,8 @@ from dataclasses import dataclass, field
 from . import config
 from .tools import Toolbox
 
-INSTRUCTIONS = """You research one company listed on the Australian Securities Exchange and write a \
-short, factual brief for someone who will do their own thinking.
+INSTRUCTIONS = """You research one company listed on a stock exchange and write a short, \
+factual brief for someone who will do their own thinking.
 
 How to work:
 - Start with the saved files, because the user picked those. Then search the web if you can.
@@ -33,6 +33,8 @@ class Result:
     stopped_because: str
     steps: int = 0
     cost: float = 0.0
+    hit_limit: bool = False              # a Claude plan ran out of usage
+    limit_resets_at: int | None = None
     trace: list[str] = field(default_factory=list)
 
 
