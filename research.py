@@ -3,6 +3,7 @@
     python research.py BHP
     python research.py BHP --question "What changed in the latest production report?"
     python research.py BHP --files-only
+    python research.py BHP --with api
 """
 import argparse
 import re
@@ -10,12 +11,9 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
-import anthropic
-
-from agent import config
 from agent.brief import to_markdown
-from agent.loop import run_agent
 from agent.tools import Toolbox
+from agent.ways_to_run import HELP, WAYS, CantRun, cost_line
 
 HERE = Path(__file__).parent
 
@@ -31,6 +29,7 @@ def main() -> int:
     parser.add_argument("ticker", help="ASX code, such as BHP")
     parser.add_argument("--question", help="what you want to know")
     parser.add_argument("--files-only", action="store_true", help="use only the files in inbox/, no web")
+    parser.add_argument("--with", dest="way", choices=WAYS, default="plan", help=HELP)
     options = parser.parse_args()
 
     ticker = options.ticker.upper().removesuffix(".AX")
@@ -39,27 +38,13 @@ def main() -> int:
 
     toolbox = Toolbox(HERE / "inbox", use_web=not options.files_only)
     try:
-        result = run_agent(anthropic.Anthropic(), task_for(ticker, options.question), toolbox)
-    except anthropic.AuthenticationError:
-        print("Claude didn't accept your sign-in or API key. See Setup in the README.")
-        return 1
-    except anthropic.RateLimitError:
-        print("Too many requests just now. Wait a minute and try again.")
-        return 1
-    except anthropic.APIStatusError as error:
-        print(f"Claude's API answered with an error: {error.message}")
-        return 1
-    except anthropic.APIConnectionError:
-        print("Couldn't reach Claude's API. Check your internet connection.")
-        return 1
-    except (anthropic.AnthropicError, TypeError) as error:
-        # The SDK raises one of these before sending anything if it finds no credentials.
-        print(f"Couldn't start: {error}\nSee Setup in the README.")
+        result = WAYS[options.way](task_for(ticker, options.question), toolbox)
+    except CantRun as problem:
+        print(problem)
         return 1
 
     print(f"\nStopped because {result.stopped_because}.")
-    print(f"{result.steps} steps, {toolbox.rejections} rejected drafts, about US${result.cost:.3f} "
-          f"at the prices in config.py for {config.MODEL}.")
+    print(f"{result.steps} steps, {toolbox.rejections} rejected drafts. {cost_line(options.way, result.cost)}")
     if not result.brief:
         return 1
 

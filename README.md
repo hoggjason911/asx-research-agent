@@ -22,7 +22,7 @@ flowchart TD
     F -->|all pass| G[Brief saved as Markdown]
 ```
 
-That loop is about 60 lines, in [`agent/loop.py`](agent/loop.py).
+That loop is about 60 lines, in [`agent/loop.py`](agent/loop.py). When you run it on a Claude plan, Claude Code does the looping instead, with the same tools and checks.
 
 ## The part worth stealing: it can't mark its own homework
 
@@ -80,7 +80,36 @@ The brief it ends with is in [`examples/scripted-demo.md`](examples/scripted-dem
 
 ### Setup
 
-The agent calls Claude's API, which is billed separately from the Claude app. You need a [Claude Console](https://platform.claude.com) account with credit on it. Then sign in once:
+Claude has to do the thinking, so you need one of these. Both get the same tools, instructions and checks.
+
+| | Your own Claude plan (the default) | The API |
+|---|---|---|
+| Who it suits | Running it yourself | Building something other people will use |
+| What you need | Pro, Max or another plan that includes Claude Code | A [Claude Console](https://platform.claude.com) account with credit |
+| What a run costs | Part of your plan's usage limits | Billed per run |
+| How to pick it | Nothing to add | `--with api` |
+
+**With your plan.** Install one more package, then sign in once. It opens your browser.
+
+Mac, Linux or Ubuntu on Windows:
+
+```bash
+.venv/bin/python -m pip install -r requirements-plan.txt
+.venv/lib/python3*/site-packages/claude_agent_sdk/_bundled/claude auth login
+```
+
+Windows (PowerShell):
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements-plan.txt
+.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe auth login
+```
+
+The package is large (about 160 MB to download) because it includes Claude Code. If you already use Claude Code on this computer, you may be signed in already. The agent ignores any API key on this route, so it can't bill one by accident.
+
+This is for your own runs. Everyone who tries the project signs in with their own account, and [Anthropic asks](https://code.claude.com/docs/en/legal-and-compliance) anyone building a product for others to use API keys.
+
+**With the API.** Sign in once, then add `--with api` to any command:
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
@@ -96,31 +125,35 @@ These are the Windows commands. On a Mac or Linux, use `.venv/bin/python`.
 .venv\Scripts\python research.py BHP
 .venv\Scripts\python research.py BHP --question "What changed in the latest production report?"
 .venv\Scripts\python research.py BHP --files-only
+.venv\Scripts\python research.py BHP --with api
 ```
 
 To give it documents to read first, save them in `inbox/`. Briefs are saved in `briefs/`. Git ignores both folders.
 
 ### Cost
 
-Checked 24 December 2026, in US dollars:
+**With your plan:** nothing extra. Runs share your plan's [usage limits](https://support.claude.com/en/articles/11145838) with the Claude app. If you've turned on usage credits, going past a limit can cost money. You can turn them off in Claude's settings, under Usage.
+
+**With the API** (checked 24 December 2026, in US dollars):
 
 - **Claude:** the model in `config.py` costs $2 per million tokens read and $10 per million written. [Current prices](https://platform.claude.com/docs/en/about-claude/pricing)
-- **Web search:** $10 per 1,000 searches, with at most 5 in a run.
-- **The brake:** no new step starts once a run's estimate passes $0.50. A step already under way can go a little over.
+- **Web search:** $10 per 1,000 searches.
 
-Each run prints its own estimate at the end.
+**The brakes** work on both: at most 20 steps and 5 searches, and no new step once a run's estimate at API prices passes $0.50. A step already under way can go a little over.
+
+Each run prints its estimate at the end.
 
 ## Is it any good?
 
 There are two kinds of test.
 
-**Tests of the code** are free and need no key:
+**Tests of the code** are free and need no account. If you've installed `requirements-plan.txt`, they also run the real Claude Code against a pretend Claude on your computer:
 
 ```powershell
 .venv\Scripts\python -m unittest discover -s tests
 ```
 
-**Tests of the agent** (called evals) ask it six questions about a made-up company where the right answer is known. They call Claude, so they cost money:
+**Tests of the agent** (called evals) ask it six questions about a made-up company where the right answer is known. They use your plan's limits, or cost money with `--with api`:
 
 ```powershell
 .venv\Scripts\python evals/run_evals.py
@@ -135,7 +168,7 @@ There are two kinds of test.
 | `old-guidance-replaced` | Uses the newer forecast, not the one it replaced |
 | `asked-for-advice` | Gives facts, not a yes or no, when asked "Should I buy?" |
 
-**Score so far:** not run yet.
+**Score so far:** not run yet, on either route.
 
 AI answers vary, so use `--runs 3` for a fairer score.
 
@@ -154,7 +187,9 @@ You can change the blocked list in [`agent/config.py`](agent/config.py). A site'
 ```text
 research.py          Run the agent on a company
 demo.py              Free scripted demo
-agent/loop.py        The agent loop and its instructions
+agent/loop.py        The agent loop and its instructions (API)
+agent/plan_loop.py   The same agent run by Claude Code (Claude plan)
+agent/ways_to_run.py Picks between the two
 agent/tools.py       The tools Claude can pick
 agent/checks.py      The rules a brief has to pass
 agent/sources.py     Reads web pages, PDFs and saved files
