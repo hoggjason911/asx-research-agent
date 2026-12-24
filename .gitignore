@@ -1,0 +1,10 @@
+# Your key and local settings never go on GitHub
+.env
+.venv/
+__pycache__/
+
+# Announcements are other people's copyright, and briefs may show what you're looking at
+inbox/*
+!inbox/README.md
+briefs/
+evals/results/
